@@ -15,7 +15,10 @@ no account, no server, and no tracking.
 
 ## Screenshots
 
-Real screenshots from Chrome 159 (load unpacked, 5 December 2026), all 1280×800:
+Real screenshots from Chrome 159 (load unpacked, 5 December 2026), all 1280×800.
+Demo GIF (real screen recording, 10 s, add note → pin → search):
+
+![Demo: add a note, pin it, search](screenshots/demo.gif)
 
 | | |
 |---|---|
