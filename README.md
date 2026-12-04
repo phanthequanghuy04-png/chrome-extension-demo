@@ -167,7 +167,7 @@ Tested on **5 December 2026** with **Google Chrome for Testing 159.0.8154.6**
 - `npm run build` — passes.
 - `npm test` (Vitest) — **19/19 passed** (create/sort/search/pin/edit/delete/export, sync quota fallback, storage migration with mocked `chrome.storage`).
 - `npm run test:e2e` (Playwright, headless) — **1/1 passed**: extension loads unpacked, popup adds a note, the note survives a reload, search narrows the list, inline edit, pin, delete, Options page loads, **0 console errors**.
-- Headed real-Chrome check (Xvfb): popup add/edit/delete/search/pin/export all work; **export downloaded a real `quick-notes-2026-12-04.txt`** with correct text, sources and timestamps; notes survive close/reopen.
+- Headed real-Chrome check (Xvfb): popup add/edit/delete/search/pin/export all work; **export downloaded a real `quick-notes-2026-12-04.txt`** (exported 4 Dec 2026) with correct text, sources and timestamps; notes survive close/reopen.
 - **Save selection from 2 real sites:** Wikipedia article “Google Chrome” (redirected from “Chrome extension”) and the Chromium Blog — both notes saved with the correct selected text, page title, and source URL (verified in the popup and in the exported file).
 - Keyboard shortcut `Ctrl+Shift+Y` opens the popup (verified with a real keypress; `Ctrl+Shift+N` was rejected because Chrome reserves it for Incognito).
 - Options sync toggle migrates notes local → sync (4 notes) and back to local, with the confirmation message.
