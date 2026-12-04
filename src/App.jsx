@@ -1,66 +1,96 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  createNote,
+  sortNotes,
+  filterNotes,
+  togglePin,
+  updateNoteText,
+  deleteNote,
+  formatDate,
+  exportTxt,
+  exportJson,
+} from './lib/notes.js'
+import { loadNotes, saveNotes } from './lib/storage.js'
 
-const STORAGE_KEY = 'quickNotes'
+function download(filename, content, mime) {
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
-// chrome.storage.local when running as an extension, localStorage fallback
-// so the popup can also be previewed with `npm run dev`.
-const store = {
-  async get() {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      const data = await chrome.storage.local.get(STORAGE_KEY)
-      return data[STORAGE_KEY] || []
-    }
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []
-    } catch {
-      return []
-    }
-  },
-  async set(notes) {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      await chrome.storage.local.set({ [STORAGE_KEY]: notes })
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notes))
-    }
-  },
+function todayStamp() {
+  return new Date().toISOString().slice(0, 10)
 }
 
 export default function App() {
   const [notes, setNotes] = useState([])
   const [text, setText] = useState('')
+  const [query, setQuery] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [storageArea, setStorageArea] = useState('local')
+  const [storageFallback, setStorageFallback] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [editText, setEditText] = useState('')
 
   useEffect(() => {
-    store.get().then((saved) => {
+    loadNotes().then(({ notes: saved, area }) => {
       setNotes(saved)
+      setStorageArea(area)
       setLoaded(true)
     })
   }, [])
 
-  const save = (next) => {
+  const persist = (next) => {
     setNotes(next)
-    store.set(next)
+    saveNotes(next).then((result) => {
+      setStorageArea(result.area)
+      setStorageFallback(result.fallback)
+    })
   }
 
   const addNote = () => {
-    const value = text.trim()
-    if (!value) return
-    save([{ id: Date.now(), text: value, createdAt: new Date().toISOString() }, ...notes])
+    const note = createNote({ text })
+    if (!note) return
+    persist([note, ...notes])
     setText('')
   }
 
-  const deleteNote = (id) => save(notes.filter((n) => n.id !== id))
+  const startEdit = (note) => {
+    setEditingId(note.id)
+    setEditText(note.text)
+  }
 
-  const clearAll = () => {
-    if (notes.length === 0) return
-    if (window.confirm('Delete all notes?')) save([])
+  const saveEdit = () => {
+    const next = updateNoteText(notes, editingId, editText)
+    if (next !== notes) persist(next)
+    setEditingId(null)
+    setEditText('')
+  }
+
+  const visibleNotes = useMemo(
+    () => sortNotes(filterNotes(notes, query)),
+    [notes, query],
+  )
+
+  const openOptions = () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.openOptionsPage) {
+      chrome.runtime.openOptionsPage()
+    } else {
+      window.open('options.html', '_blank')
+    }
   }
 
   return (
     <div className="app">
       <header>
         <h1>📝 Quick Notes</h1>
-        <span className="count">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</span>
+        <span className="count">
+          {notes.length} {notes.length === 1 ? 'note' : 'notes'}
+        </span>
       </header>
 
       <div className="composer">
@@ -79,33 +109,134 @@ export default function App() {
         </button>
       </div>
 
+      {notes.length > 0 && (
+        <input
+          className="search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search notes…"
+          aria-label="Search notes"
+        />
+      )}
+
       {!loaded ? (
         <p className="empty">Loading…</p>
       ) : notes.length === 0 ? (
-        <p className="empty">No notes yet. Jot down your first one above!</p>
+        <p className="empty">
+          No notes yet. Jot down your first one above — or select text on any page,
+          right-click and choose “Save selection to Quick Notes”.
+        </p>
+      ) : visibleNotes.length === 0 ? (
+        <p className="empty">No notes match “{query}”.</p>
       ) : (
         <ul className="list">
-          {notes.map((note) => (
-            <li key={note.id}>
-              <p>{note.text}</p>
-              <div className="meta">
-                <time>{new Date(note.createdAt).toLocaleString()}</time>
-                <button className="delete" onClick={() => deleteNote(note.id)} title="Delete note">
-                  ✕
-                </button>
-              </div>
+          {visibleNotes.map((note) => (
+            <li key={note.id} className={note.pinned ? 'pinned' : ''}>
+              {editingId === note.id ? (
+                <div className="editor">
+                  <textarea
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    rows={3}
+                    autoFocus
+                  />
+                  <div className="editor-actions">
+                    <button className="save-edit" onClick={saveEdit} disabled={!editText.trim()}>
+                      Save
+                    </button>
+                    <button
+                      className="cancel-edit"
+                      onClick={() => {
+                        setEditingId(null)
+                        setEditText('')
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p>{note.text}</p>
+                  {note.url && (
+                    <a
+                      className="source"
+                      href={note.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={note.url}
+                    >
+                      {note.title || note.url}
+                    </a>
+                  )}
+                  <div className="meta">
+                    <time title={note.createdAt}>{formatDate(note.createdAt)}</time>
+                    <span className="actions">
+                      <button
+                        className="pin"
+                        onClick={() => persist(togglePin(notes, note.id))}
+                        title={note.pinned ? 'Unpin note' : 'Pin note to top'}
+                      >
+                        {note.pinned ? '📌 Pinned' : 'Pin'}
+                      </button>
+                      <button className="edit" onClick={() => startEdit(note)} title="Edit note">
+                        Edit
+                      </button>
+                      <button
+                        className="delete"
+                        onClick={() => persist(deleteNote(notes, note.id))}
+                        title="Delete note"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  </div>
+                </>
+              )}
             </li>
           ))}
         </ul>
       )}
 
       {notes.length > 0 && (
-        <button className="clear" onClick={clearAll}>
-          Clear all
-        </button>
+        <div className="toolbar">
+          <button
+            className="tool"
+            onClick={() => download(`quick-notes-${todayStamp()}.txt`, exportTxt(notes), 'text/plain')}
+            title="Download all notes as a .txt file"
+          >
+            Export .txt
+          </button>
+          <button
+            className="tool"
+            onClick={() => download(`quick-notes-${todayStamp()}.json`, exportJson(notes), 'application/json')}
+            title="Download all notes as a .json file"
+          >
+            Export .json
+          </button>
+          <button
+            className="tool danger"
+            onClick={() => {
+              if (window.confirm('Delete all notes?')) persist([])
+            }}
+          >
+            Clear all
+          </button>
+        </div>
       )}
 
-      <footer>Notes are saved locally in your browser.</footer>
+      <footer>
+        {storageFallback ? (
+          <span>Sync quota reached — notes saved locally instead.</span>
+        ) : (
+          <span>Stored {storageArea === 'sync' ? 'in sync (all your Chrome browsers)' : 'locally on this device'}</span>
+        )}
+        {' · '}
+        <button className="link" onClick={openOptions}>
+          Options
+        </button>
+      </footer>
     </div>
   )
 }
