@@ -9,6 +9,17 @@ notes — or select text on any page, right-click, and save it together with
 the page title and link. Notes are stored locally in your browser. There is
 no account, no server, and no tracking.
 
+**Status:** working demo, fully tested (Vitest 19/19, Playwright e2e 1/1).
+**Not yet on the Chrome Web Store** — publishing needs the one-time $5
+developer fee, which has not been paid. Until then, install it from source
+(see [Install in Chrome](#install-in-chrome)).
+
+## Links
+
+- **Repository:** https://github.com/phanthequanghuy04-png/chrome-extension-demo
+- **Author:** https://github.com/phanthequanghuy04-png
+- **Privacy policy:** [PRIVACY.md](PRIVACY.md)
+
 - **Store name:** Quick Notes — Save notes & page links in one click
 - **Short description (100 chars):** “Jot quick notes in a popup. Save selected text + page link in one click. Stored locally, no account.”
 - **Single purpose:** capture quick notes and save selected text from any page, stored locally in the browser.
@@ -130,7 +141,9 @@ node scripts/generate-icons.js
 
 ## Install in Chrome
 
-1. Run `npm run build`.
+No store install yet — load it from source (takes about 2 minutes):
+
+1. Clone this repo and run `npm install`, then `npm run build`.
 2. Open `chrome://extensions` in Chrome.
 3. Enable **Developer mode** (toggle in the top-right corner).
 4. Click **Load unpacked** and select the `dist/` folder of this project.
