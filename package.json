@@ -1,0 +1,23 @@
+{
+  "name": "chrome-extension-demo",
+  "version": "1.0.0",
+  "description": "Quick Notes — a small productivity Chrome extension (Manifest V3) built with React and Vite.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "Quang Huy Phan",
+  "license": "MIT",
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  }
+}
